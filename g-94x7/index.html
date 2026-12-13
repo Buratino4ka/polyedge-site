@@ -127,7 +127,7 @@
   </header>
 
   <!-- Main Content -->
-  <main class="flex-1 max-w-xl w-full mx-auto px-3.5 pt-2 pb-28 space-y-3.5">
+  <main class="flex-1 max-w-xl w-full mx-auto px-3.5 pt-2 pb-36 space-y-3.5">
 
     <!-- TAB 1: QUICK CALC (NO AI, 0 LIMITS) -->
     <section id="tab-calc" class="space-y-3.5">
@@ -232,17 +232,29 @@
         </div>
 
         <div>
-          <label class="block text-xs text-white/60 mb-1">Название товара</label>
-          <input id="mkt-title" type="text" placeholder="Напр.: Ударная дрель AEG SBE 600 R" class="w-full glass-inset rounded-2xl px-3.5 py-2 text-sm text-white placeholder-white/35" />
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs text-white/60">Название товара</label>
+            <button id="btn-mkt-find-analogue" type="button" class="text-[11px] font-semibold text-sky-300 hover:text-sky-200 inline-flex items-center gap-1">
+              <i data-lucide="sparkles" class="w-3 h-3"></i>
+              <span>Найти рынок и аналог</span>
+            </button>
+          </div>
+          <input id="mkt-title" type="text" placeholder="Напр.: Xiaomi Redmi 14C 4/128" class="w-full glass-inset rounded-2xl px-3.5 py-2 text-sm text-white placeholder-white/35" />
         </div>
 
         <div class="grid grid-cols-3 gap-2">
           <div>
-            <label class="block text-[11px] text-white/60 mb-1">Ритейл (DNS), ₽</label>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[11px] text-white/60">Ритейл, ₽</label>
+              <button id="btn-open-dns" type="button" class="text-[10px] font-semibold text-sky-300 hover:text-sky-200">DNS</button>
+            </div>
             <input id="mkt-retail" type="number" min="0" placeholder="0" class="w-full glass-inset rounded-2xl px-2.5 py-2 text-sm text-white tabular" />
           </div>
           <div>
-            <label class="block text-[11px] text-white/60 mb-1">Авито, ₽</label>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[11px] text-white/60">Авито, ₽</label>
+              <button id="btn-open-avito" type="button" class="text-[10px] font-semibold text-sky-300 hover:text-sky-200">Авито</button>
+            </div>
             <input id="mkt-avito" type="number" min="0" placeholder="0" class="w-full glass-inset rounded-2xl px-2.5 py-2 text-sm text-white tabular" />
           </div>
           <div>
@@ -657,32 +669,10 @@ function roundVitrina90(v) {
 }
 
 function calcSkupkaZalog(uidet, category) {
-  const g = SKUPKA_GROUP[category] || "other";
-  const p = uidet;
-  let skupka = 0, zalog = 0;
-  if (g === "smartphones") {
-    if (p < 600) { skupka = p * 0.60; zalog = skupka * 0.90; }
-    else if (p < 1000) { skupka = p * 0.70; zalog = skupka * 0.90; }
-    else if (p < 3000) { skupka = p * 0.80; zalog = skupka * 0.95; }
-    else if (p < 10000) { skupka = p * 0.85; zalog = skupka * 0.95; }
-    else { skupka = p * 0.90; zalog = skupka * 0.95; }
-  } else if (g === "laptops_pc_consoles") {
-    skupka = p >= 20000 ? p * 0.85 : (p >= 10000 ? p * 0.80 : p * 0.75);
-    zalog = skupka * 0.95;
-  } else if (g === "tv_tablets_monitors") {
-    skupka = p >= 10000 ? p * 0.85 : (p >= 3000 ? p * 0.80 : p * 0.75);
-    zalog = skupka * 0.95;
-  } else {
-    if (p < 100) { skupka = p * 0.20; zalog = skupka * 0.90; }
-    else if (p < 200) { skupka = p * 0.30; zalog = skupka * 0.90; }
-    else if (p < 300) { skupka = p * 0.40; zalog = skupka * 0.90; }
-    else if (p < 600) { skupka = p * 0.50; zalog = skupka * 0.90; }
-    else if (p < 1000) { skupka = p * 0.60; zalog = skupka * 0.90; }
-    else if (p < 3000) { skupka = p * 0.70; zalog = skupka * 0.95; }
-    else if (p < 10000) { skupka = p * 0.75; zalog = skupka * 0.95; }
-    else { skupka = p * 0.80; zalog = skupka * 0.95; }
-  }
-  return [roundPrice(skupka), roundPrice(zalog)];
+  if (!uidet || uidet <= 0) return [0, 0];
+  const zalogRaw = uidet < 10000 ? uidet * 0.65 : uidet * 0.75;
+  const skupkaRaw = zalogRaw * 1.10;
+  return [roundPrice(skupkaRaw), roundPrice(zalogRaw)];
 }
 
 function evaluateMarket({ category, condition, retail, avito, deduction, priceBase, forceRop }) {
@@ -829,6 +819,7 @@ let selectedPriceItem = PRICE_LIST[36] || PRICE_LIST[0];
 let priceCond = "BU";
 let mktCond = "BU";
 let lastCalcResult = { stavit: 0, uidet: 0, prodazha: 0, zalog: 0, title: "" };
+let mktAiDetails = null;
 
 function updatePriceCountBadge() {
   const b = document.getElementById("price-count-badge");
@@ -942,12 +933,25 @@ function recalcAll() {
     textLines = [
       "Оценка на месте",
       title,
-      `состояние ${mktCond === "NEW" ? "новый" : "б/у"}${note ? ", " + note : ""}`,
-      "",
-      retail ? `Ритейл: ${retail}` : "Ритейла нет",
-      avito ? `Авито: ${avito}` : "Авито: нет данных",
-      ""
+      `состояние ${mktCond === "NEW" ? "новый" : "б/у"}${note ? ", " + note : ""}`
     ];
+    if (mktAiDetails && mktAiDetails.specs) {
+      textLines.push(`Характеристики: ${mktAiDetails.specs}`);
+    }
+    textLines.push(
+      "",
+      retail ? `Ритейл (DNS): ${retail} ₽` : "Ритейла нет",
+      avito ? `Б/у рынок (Авито): ${avito} ₽` : "Авито: нет данных"
+    );
+    if (mktAiDetails && mktAiDetails.analogue_title) {
+      textLines.push("", `Аналог: ${mktAiDetails.analogue_title}`);
+      if (mktAiDetails.analogue_specs) textLines.push(`Характеристики аналога: ${mktAiDetails.analogue_specs}`);
+      const aRet = mktAiDetails.analogue_retail ? `Ритейл: ${mktAiDetails.analogue_retail} ₽` : "Ритейл: нет";
+      const aAv = mktAiDetails.analogue_avito ? `Авито: ${mktAiDetails.analogue_avito} ₽` : "Авито: нет";
+      textLines.push(`${aRet} | ${aAv}`);
+      if (mktAiDetails.comparison_note) textLines.push(`Сравнение: ${mktAiDetails.comparison_note}`);
+    }
+    textLines.push("");
     if (res.isClear) {
       textLines.push(`Витрина: ${res.stavit}`, `Продажа: ${res.prodazha}`, `Залог: ${res.zalog}`);
     } else {
@@ -1018,6 +1022,78 @@ document.getElementById("mkt-new").addEventListener("click", () => {
   document.getElementById("mkt-new").className = "py-2.5 rounded-2xl text-xs font-semibold accent-btn text-white";
   document.getElementById("mkt-bu").className = "py-2.5 rounded-2xl text-xs font-semibold bg-white/5 border border-white/10 text-white/70";
   recalcAll();
+});
+
+document.getElementById("btn-open-dns").addEventListener("click", () => {
+  const q = document.getElementById("mkt-title").value.trim();
+  if (!q) { showToast("Сначала введи название товара"); return; }
+  window.open(`https://www.dns-shop.ru/search/?q=${encodeURIComponent(q)}&stock=now-in_stock&order=price-asc`, "_blank");
+});
+document.getElementById("btn-open-avito").addEventListener("click", () => {
+  const q = document.getElementById("mkt-title").value.trim();
+  if (!q) { showToast("Сначала введи название товара"); return; }
+  window.open(`https://www.avito.ru/rostovskaya_oblast?q=${encodeURIComponent(q)}&s=1`, "_blank");
+});
+document.getElementById("mkt-title").addEventListener("input", () => {
+  mktAiDetails = null;
+});
+
+document.getElementById("btn-mkt-find-analogue").addEventListener("click", async () => {
+  const title = document.getElementById("mkt-title").value.trim();
+  if (!title) { showToast("Сначала введи название товара"); return; }
+  const keys = (appState.keys || "").split(",").map(s => s.trim()).filter(Boolean);
+  if (!keys.length) { showToast("Впиши Gemini API Key в Настройках"); return; }
+
+  const btn = document.getElementById("btn-mkt-find-analogue");
+  const prevHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.textContent = "Ищу рынок и аналог...";
+
+  try {
+    const cat = document.getElementById("mkt-category").value;
+    const prompt = `Найди рынок и аналог для товара: "${title}" (категория: ${cat}, состояние: ${mktCond}).
+ПРАВИЛА:
+1. Ритейл (DNS: "Сначала дешёвые" и строго "В наличии в магазине", иначе Ситилинк). Если снят с продажи или нет в наличии — ставь retail_price: null.
+2. Авито (б/у рынок): бери НИЖНЮЮ РЕАЛЬНУЮ ЖИВУЮ цену у проверенных продавцов по Ростовской области / РФ (от 100+ отзывов, без фейков и битых; не бери верхнюю планку).
+3. Обязательно подбери АНАЛОГ строго того же ценового эшелона бренда (Xiaomi <-> Realme/Honor/POCO; AEG <-> Makita/Bosch/Metabo/DeWalt; Зубр <-> Вихрь/Интерскол/Deko), укажи его характеристики, ритейл (в наличии) и нижний живой Авито.
+Верни ТОЛЬКО JSON:
+{"specs":"краткие характеристики товара","retail_price":null,"avito_price":6990,"analogue_title":"Модель аналога","analogue_specs":"характеристики аналога","analogue_retail":13199,"analogue_avito":6999,"comparison_note":"чем отличается от аналога"}`;
+
+    let respData = null;
+    for (const useSearch of [true, false]) {
+      for (let off = 0; off < keys.length; off++) {
+        const idx = (aiKeyIdx + off) % keys.length;
+        const model = appState.model || "gemini-3.5-flash-lite";
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(keys[idx])}`;
+        const body = { contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.1 } };
+        if (useSearch) body.tools = [{ google_search: {} }];
+        const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        if (r.status === 429) continue;
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        respData = await r.json();
+        aiKeyIdx = idx;
+        break;
+      }
+      if (respData) break;
+    }
+    if (!respData) throw new Error("Лимит ключей 429");
+    const txt = respData?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    const m = txt.match(/\{[\s\S]*\}/);
+    const j = JSON.parse(m ? m[0] : txt);
+    mktAiDetails = j;
+    const effRet = j.retail_price || j.analogue_retail || 0;
+    const effAv = (j.avito_price && j.analogue_avito) ? Math.min(j.avito_price, j.analogue_avito) : (j.avito_price || j.analogue_avito || 0);
+    if (effRet) document.getElementById("mkt-retail").value = effRet;
+    if (effAv) document.getElementById("mkt-avito").value = effAv;
+    recalcAll();
+    showToast(j.analogue_title ? `Аналог: ${j.analogue_title}` : "Рынок обновлён");
+  } catch (err) {
+    showToast("Ошибка поиска: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = prevHtml;
+    refreshIcons();
+  }
 });
 
 document.getElementById("btn-copy-group").addEventListener("click", () => {
@@ -1259,7 +1335,7 @@ document.getElementById("ai-run-btn").addEventListener("click", async () => {
 1. Если это Apple iPhone или Samsung из прайс-листа: бери базовую цену строго из ${JSON.stringify(PRICE_LIST)} (укажи в price_list_base). Ритейл, Авито и аналог не нужны.
 2. Если это ЛЮБОЙ ДРУГОЙ товар (Xiaomi, Realme, Honor, POCO, ноутбуки, инструмент и т.д.):
    - Ищи РИТЕЙЛ (DNS: фильтр «Сначала дешёвые» и строго «В наличии в магазине»; если нет — Ситилинк). ВАЖНО: если товар снят с продажи, «нет в наличии» или архивная страница — это НЕ ритейл! Ставь retail_price: null («Ритейла нет»), ищи Авито и подбирай аналог, который РЕАЛЬНО в наличии в DNS/Ситилинк прямо сейчас.
-   - Ищи Б/У РЫНОК (только Авито): ориентируйся на НИЖНЮЮ РЕАЛЬНУЮ ЖИВУЮ цену у проверенных продавцов/торговцев (от 100+ отзывов, без фейков, новорегов, битых и на запчасти). Если сомневаешься — лучше оцени чуть ниже, чтобы не сделать переоценку.
+   - Ищи Б/У РЫНОК (только Авито): ориентируйся на НИЖНЮЮ РЕАЛЬНУЮ ЖИВУЮ цену у проверенных продавцов/торговцев по Ростовской области / РФ (от 100+ отзывов, как Аврора 24 и подобные, без фейков и битых; не завышай цену). Если сомневаешься — лучше оцени чуть ниже, чтобы не сделать переоценку.
    - Подбери АНАЛОГ строго того же эшелона бренда (Xiaomi <-> Realme/Honor/POCO; AEG <-> Makita/Bosch/Metabo/DeWalt; Зубр <-> Вихрь/Интерскол/Deko), укажи его характеристики, ритейл и нижний живой Авито. Если у аналога Авито ниже — в avito_price ориентируйся на более консервативную (меньшую) цену.
    - Характеристики пиши чётко и без воды: Дисплей | Процессор | Память | Камера | Питание.
    - Запрещены слова «предположительно», «возможно». Пиши только то, что видно на фото или указал оценщик.
