@@ -670,9 +670,32 @@ function roundVitrina90(v) {
 
 function calcSkupkaZalog(uidet, category) {
   if (!uidet || uidet <= 0) return [0, 0];
-  const zalogRaw = uidet < 10000 ? uidet * 0.65 : uidet * 0.75;
-  const skupkaRaw = zalogRaw * 1.10;
-  return [roundPrice(skupkaRaw), roundPrice(zalogRaw)];
+  const g = SKUPKA_GROUP[category] || "other";
+  const p = uidet;
+  let skupka = 0, zalog = 0;
+  if (g === "smartphones") {
+    if (p < 600) { skupka = p * 0.60; zalog = skupka * 0.90; }
+    else if (p < 1000) { skupka = p * 0.70; zalog = skupka * 0.90; }
+    else if (p < 3000) { skupka = p * 0.80; zalog = skupka * 0.95; }
+    else if (p < 10000) { skupka = p * 0.85; zalog = skupka * 0.95; }
+    else { skupka = p * 0.90; zalog = skupka * 0.95; }
+  } else if (g === "laptops_pc_consoles") {
+    skupka = p >= 20000 ? p * 0.85 : (p >= 10000 ? p * 0.80 : p * 0.75);
+    zalog = skupka * 0.95;
+  } else if (g === "tv_tablets_monitors") {
+    skupka = p >= 10000 ? p * 0.85 : (p >= 3000 ? p * 0.80 : p * 0.75);
+    zalog = skupka * 0.95;
+  } else {
+    if (p < 100) { skupka = p * 0.20; zalog = skupka * 0.90; }
+    else if (p < 200) { skupka = p * 0.30; zalog = skupka * 0.90; }
+    else if (p < 300) { skupka = p * 0.40; zalog = skupka * 0.90; }
+    else if (p < 600) { skupka = p * 0.50; zalog = skupka * 0.90; }
+    else if (p < 1000) { skupka = p * 0.60; zalog = skupka * 0.90; }
+    else if (p < 3000) { skupka = p * 0.70; zalog = skupka * 0.95; }
+    else if (p < 10000) { skupka = p * 0.75; zalog = skupka * 0.95; }
+    else { skupka = p * 0.80; zalog = skupka * 0.95; }
+  }
+  return [roundPrice(skupka), roundPrice(zalog)];
 }
 
 function evaluateMarket({ category, condition, retail, avito, deduction, priceBase, forceRop }) {
